@@ -1,12 +1,18 @@
 import {
   ArrowLeft,
+  CarFront,
   Eye,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
 import type { CarSpec } from '../data/carsData';
-import { getModeLabel, type AnsweredRecord, type QuizMode } from '../utils/quizLogic';
+import {
+  getModeLabel,
+  type AnsweredRecord,
+  type QuizMode,
+} from '../utils/quizLogic';
 import { BrandLogo } from './BrandLogo';
 
 interface ResultOverlayProps {
@@ -16,9 +22,13 @@ interface ResultOverlayProps {
   bestScore: number;
   isNewBest: boolean;
   maxCombo: number;
+  newlyUnlockedCars: CarSpec[];
+  unlockedCount: number;
+  totalCarCount: number;
   inspectingCar: CarSpec | null;
   onInspectCar: (car: CarSpec | null) => void;
   onPlayAgain: () => void;
+  onGoToGarage: () => void;
   onChangeMode: () => void;
 }
 
@@ -29,9 +39,13 @@ export function ResultOverlay({
   bestScore,
   isNewBest,
   maxCombo,
+  newlyUnlockedCars,
+  unlockedCount,
+  totalCarCount,
   inspectingCar,
   onInspectCar,
   onPlayAgain,
+  onGoToGarage,
   onChangeMode,
 }: ResultOverlayProps) {
   const correctCount = records.filter((r) => r.isCorrect).length;
@@ -63,7 +77,9 @@ export function ResultOverlay({
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:text-base">
-                <span className="font-bold text-white">{inspectingCar.brand}</span>
+                <span className="font-bold text-white">
+                  {inspectingCar.brand}
+                </span>
                 <span className="text-slate-500" aria-hidden="true">
                   ·
                 </span>
@@ -89,8 +105,8 @@ export function ResultOverlay({
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#090d14]/80 p-4">
-      <div className="hud-surface flex max-h-[90vh] w-full max-w-[700px] flex-col rounded-2xl p-5 sm:p-7 shadow-2xl border-t border-white/15">
-        <div className="flex items-start justify-between gap-4">
+      <div className="hud-surface flex max-h-[90vh] w-full max-w-[720px] flex-col rounded-2xl p-5 sm:p-7 shadow-2xl border-t border-white/15">
+        <div className="flex shrink-0 items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <span>{getModeLabel(mode)}</span>
@@ -99,7 +115,9 @@ export function ResultOverlay({
               {isNewBest && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-amber-400">최고 기록 경신</span>
+                  <span className="font-semibold text-amber-400">
+                    최고 기록 경신
+                  </span>
                 </>
               )}
             </div>
@@ -114,7 +132,7 @@ export function ResultOverlay({
         </div>
 
         {/* 4열 핵심 성과 지표 */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl bg-[#0a0f18] border border-white/8 p-3.5">
             <div className="text-xs text-slate-400">최종 점수</div>
             <div className="font-mono-num mt-1 text-xl font-bold text-amber-400">
@@ -144,85 +162,143 @@ export function ResultOverlay({
           </div>
         </div>
 
-        {/* 틀린 차량 요약 리스트 (브랜드 로고 포함) */}
-        <div className="mt-5 flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-200">
-              틀린 차량 요약 ({missedRecords.length})
-            </h3>
-            {missedRecords.length > 0 && (
-              <span className="text-xs text-slate-400">
-                3D 보기로 차량과 엠블럼을 다시 확인할 수 있습니다
+        {/* 스크롤 본문: 새로 얻은 차 + 틀린 차량 요약 */}
+        <div className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
+          {/* 새로 얻은 차 섹션 */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                새로 얻은 차 ({newlyUnlockedCars.length})
+              </h3>
+              <span className="font-mono-num text-xs text-slate-400">
+                모은 차 {unlockedCount}/{totalCarCount}
               </span>
-            )}
+            </div>
+
+            <div className="mt-2.5">
+              {newlyUnlockedCars.length === 0 ? (
+                <div className="rounded-xl bg-[#0a0f18] border border-white/8 px-4 py-3.5 text-center text-xs sm:text-sm text-slate-400">
+                  퀴즈를 맞히면 차를 얻을 수 있어요
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {newlyUnlockedCars.map((car) => (
+                    <div
+                      key={car.id}
+                      className="flex items-center gap-3 rounded-xl border border-amber-400/25 bg-[#111927] px-3 py-2.5"
+                    >
+                      <BrandLogo
+                        carId={car.id}
+                        brandName={car.brand}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-amber-300">
+                          {car.model}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-400">
+                          {car.brand.split(' (')[0]} · {car.country}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-1">
-            {missedRecords.length === 0 ? (
-              <div className="rounded-xl bg-[#0a0f18] border border-emerald-500/20 p-5 text-center">
-                <p className="text-sm font-semibold text-emerald-400">
-                  완벽합니다! 출제된 모든 차량을 정확히 맞혔습니다.
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  다른 모드나 더 많은 라운드 수에 도전해 보세요.
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                {missedRecords.map((rec) => (
-                  <div
-                    key={`${rec.question.car.id}_${rec.question.kind}`}
-                    className="flex items-start justify-between gap-3 rounded-xl bg-[#0a0f18] border border-white/8 p-3.5"
-                  >
-                    <BrandLogo
-                      carId={rec.question.car.id}
-                      brandName={rec.question.car.brand}
-                      size="md"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                        <span className="font-semibold text-white">
-                          {rec.question.car.brand}
-                        </span>
-                        <span className="text-slate-500" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="font-medium text-amber-300">
-                          {rec.question.car.model}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-xs text-slate-400">
-                        {rec.question.car.country} · {rec.question.car.segment} · 내 선택:{' '}
-                        <span className="text-rose-400">{rec.selectedOption}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                        {rec.question.car.fact}
-                      </p>
-                    </div>
+          {/* 틀린 차량 요약 리스트 (브랜드 로고 포함) */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-200">
+                틀린 차량 요약 ({missedRecords.length})
+              </h3>
+              {missedRecords.length > 0 && (
+                <span className="text-xs text-slate-400">
+                  3D 보기로 차량과 엠블럼을 다시 확인할 수 있습니다
+                </span>
+              )}
+            </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onInspectCar(rec.question.car)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-200 hover:border-amber-400/50 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            <div className="mt-2.5">
+              {missedRecords.length === 0 ? (
+                <div className="rounded-xl bg-[#0a0f18] border border-emerald-500/20 p-4 text-center">
+                  <p className="text-sm font-semibold text-emerald-400">
+                    완벽합니다! 출제된 모든 차량을 정확히 맞혔습니다.
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    다른 모드나 더 많은 라운드 수에 도전해 보세요.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {missedRecords.map((rec) => (
+                    <div
+                      key={`${rec.question.car.id}_${rec.question.kind}`}
+                      className="flex items-start justify-between gap-3 rounded-xl bg-[#0a0f18] border border-white/8 p-3.5"
                     >
-                      <Eye className="h-3.5 w-3.5" />
-                      3D 보기
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+                      <BrandLogo
+                        carId={rec.question.car.id}
+                        brandName={rec.question.car.brand}
+                        size="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                          <span className="font-semibold text-white">
+                            {rec.question.car.brand}
+                          </span>
+                          <span className="text-slate-500" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-medium text-amber-300">
+                            {rec.question.car.model}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs text-slate-400">
+                          {rec.question.car.country} · {rec.question.car.segment}{' '}
+                          · 내 선택:{' '}
+                          <span className="text-rose-400">
+                            {rec.selectedOption}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+                          {rec.question.car.fact}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onInspectCar(rec.question.car)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-200 hover:border-amber-400/50 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        3D 보기
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col-reverse gap-2.5 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
+        <div className="mt-5 flex shrink-0 flex-col-reverse gap-2.5 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onChangeMode}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 text-sm font-semibold text-slate-100 hover:bg-white/10 transition-colors whitespace-nowrap"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-slate-100 hover:bg-white/10 transition-colors whitespace-nowrap"
           >
             <SlidersHorizontal className="h-4 w-4" />
             모드 변경
+          </button>
+          <button
+            type="button"
+            onClick={onGoToGarage}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-5 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/25 hover:text-white transition-colors whitespace-nowrap"
+          >
+            <CarFront className="h-4 w-4" />
+            내 차고로 가기
           </button>
           <button
             type="button"

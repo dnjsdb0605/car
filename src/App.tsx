@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { soundFX } from './audio/soundEffects';
 import {
   CarShowroomViewport,
@@ -15,9 +15,23 @@ import {
   type QuizMode,
   type QuizQuestion,
 } from './utils/quizLogic';
-import { loadBestScore, saveBestScore } from './utils/storage';
+import {
+  loadBestScore,
+  loadNewCarIds,
+  loadUnlockedCarIds,
+  markCarAsSeen,
+  resetAllRecords,
+  saveBestScore,
+  unlockAllCars,
+  unlockCarById,
+} from './utils/storage';
 
-type GamePhase = 'title' | 'playing' | 'result';
+// 레이싱·차고 모드는 '트랙 달리기' 버튼을 누를 때만 동적으로 불러옵니다.
+const RacingApp = lazy(() => import('./racing/RacingApp'));
+
+const ALL_CAR_IDS = CARS_DATA.map((c) => c.id);
+
+type GamePhase = 'title' | 'playing' | 'result' | 'racing';
 
 export default function App() {
   const [phase, setPhase] = useState<GamePhase>('title');
@@ -44,6 +58,17 @@ export default function App() {
   const [score, setScore] = useState<number>(0);
   const [combo, setCombo] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(0);
+
+  // 차량 해금 컬렉션 & 이번 판 새로 얻은 차
+  const [unlockedCarIds, setUnlockedCarIds] = useState<string[]>(() =>
+    loadUnlockedCarIds(ALL_CAR_IDS),
+  );
+  const [newCarIds, setNewCarIds] = useState<string[]>(() =>
+    loadNewCarIds(loadUnlockedCarIds(ALL_CAR_IDS)),
+  );
+  const [newlyUnlockedInSession, setNewlyUnlockedInSession] = useState<
+    CarSpec[]
+  >([]);
 
   // 최고 기록 & 결과 화면 3D 재관찰 상태
   const [bestScore, setBestScore] = useState<number>(() => loadBestScore());
@@ -87,6 +112,7 @@ export default function App() {
       setHintLevel(0);
       setAnsweredRecord(null);
       setRecords([]);
+      setNewlyUnlockedInSession([]);
       setScore(0);
       setCombo(0);
       setMaxCombo(0);
@@ -102,6 +128,36 @@ export default function App() {
   const handleStartFromTitle = useCallback(() => {
     startNewGame(mode, roundCount);
   }, [mode, roundCount, startNewGame]);
+
+  const handleStartRace = useCallback(() => {
+    soundFX.playClick();
+    setInspectingCar(null);
+    setPhase('racing');
+  }, []);
+
+  const handleGoToQuizFromGarage = useCallback(() => {
+    startNewGame(mode, roundCount);
+  }, [mode, roundCount, startNewGame]);
+
+  const handleMarkCarSeen = useCallback((carId: string) => {
+    setNewCarIds((prev) => markCarAsSeen(carId, prev));
+  }, []);
+
+  const handleUnlockAllCars = useCallback(() => {
+    soundFX.playClick();
+    const res = unlockAllCars(ALL_CAR_IDS);
+    setUnlockedCarIds(res.unlockedIds);
+    setNewCarIds(res.newIds);
+  }, []);
+
+  const handleResetProgress = useCallback(() => {
+    soundFX.playClick();
+    const res = resetAllRecords();
+    setUnlockedCarIds(res.unlockedIds);
+    setNewCarIds(res.newIds);
+    setBestScore(res.bestScore);
+    setNewlyUnlockedInSession([]);
+  }, []);
 
   const handleRevealHint = useCallback(() => {
     if (answeredRecord) return;
@@ -138,11 +194,33 @@ export default function App() {
 
       if (isCorrect) {
         soundFX.playCorrect(nextCombo);
+        const unlocked = unlockCarById(
+          currentQuestion.car.id,
+          unlockedCarIds,
+          newCarIds,
+        );
+        if (unlocked.wasNewlyUnlocked) {
+          setUnlockedCarIds(unlocked.unlockedIds);
+          setNewCarIds(unlocked.newIds);
+          setNewlyUnlockedInSession((prev) =>
+            prev.some((c) => c.id === currentQuestion.car.id)
+              ? prev
+              : [...prev, currentQuestion.car],
+          );
+        }
       } else {
         soundFX.playWrong();
       }
     },
-    [answeredRecord, combo, currentIndex, hintLevel, questions],
+    [
+      answeredRecord,
+      combo,
+      currentIndex,
+      hintLevel,
+      newCarIds,
+      questions,
+      unlockedCarIds,
+    ],
   );
 
   const handleNextQuestion = useCallback(() => {
@@ -257,6 +335,32 @@ export default function App() {
     (mode === 'brand' || mode === 'mixed') &&
     !answeredRecord;
 
+  if (phase === 'racing') {
+    return (
+      <main className="fixed inset-0 h-screen w-screen overflow-hidden bg-[#0c1017] select-none">
+        <Suspense
+          fallback={
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#0c1017] text-slate-100">
+              <p className="text-sm font-semibold">내 차고를 불러오는 중...</p>
+            </div>
+          }
+        >
+          <RacingApp
+            unlockedCarIds={unlockedCarIds}
+            newCarIds={newCarIds}
+            onMarkCarSeen={handleMarkCarSeen}
+            onUnlockAll={handleUnlockAllCars}
+            onResetProgress={handleResetProgress}
+            onGoToQuiz={handleGoToQuizFromGarage}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onReturnHome={handleReturnHome}
+          />
+        </Suspense>
+      </main>
+    );
+  }
+
   return (
     <main className="fixed inset-0 h-screen w-screen overflow-hidden bg-[#0c1017] select-none">
       <CarShowroomViewport
@@ -288,6 +392,7 @@ export default function App() {
           muted={muted}
           onToggleMute={handleToggleMute}
           onStartGame={handleStartFromTitle}
+          onStartRace={handleStartRace}
         />
       )}
 
@@ -327,6 +432,9 @@ export default function App() {
           bestScore={bestScore}
           isNewBest={isNewBest}
           maxCombo={maxCombo}
+          newlyUnlockedCars={newlyUnlockedInSession}
+          unlockedCount={unlockedCarIds.length}
+          totalCarCount={CARS_DATA.length}
           inspectingCar={inspectingCar}
           onInspectCar={(car) => {
             soundFX.playClick();
@@ -334,6 +442,7 @@ export default function App() {
             if (car) setResetSignal((prev) => prev + 1);
           }}
           onPlayAgain={() => startNewGame(mode, roundCount)}
+          onGoToGarage={handleStartRace}
           onChangeMode={handleReturnHome}
         />
       )}

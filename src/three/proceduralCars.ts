@@ -1095,13 +1095,39 @@ function addWheelsAndWells(
     innerHubDrumGeo.rotateZ(Math.PI / 2);
     addMesh(parent, innerHubDrumGeo, mats.panelLine, [0, wheelR, wz], [0, 0, 0], false);
 
+    const isFront = wz === frontWheelZ;
     for (const side of [-1, 1]) {
+      const steerPivot = new THREE.Group();
+      steerPivot.name = isFront
+        ? side > 0
+          ? 'wheel_steer_fl'
+          : 'wheel_steer_fr'
+        : side > 0
+          ? 'wheel_steer_rl'
+          : 'wheel_steer_rr';
+      steerPivot.position.set(side * trackHalf, wheelR, wz);
+      steerPivot.userData = {
+        isWheelSteerPivot: true,
+        isFrontWheel: isFront,
+        side,
+        wheelRadius: wheelR,
+      };
+
+      const spinPivot = new THREE.Group();
+      spinPivot.name = 'wheel_spin';
+      spinPivot.userData = {
+        isWheelSpinPivot: true,
+        side,
+        wheelRadius: wheelR,
+      };
+
       const wheel = createDetailedWheel(wheelR, wheelW, style, mats);
-      wheel.position.set(side * trackHalf, wheelR, wz);
       if (side < 0) {
         wheel.rotation.y = Math.PI;
       }
-      parent.add(wheel);
+      spinPivot.add(wheel);
+      steerPivot.add(spinPivot);
+      parent.add(steerPivot);
 
       if (options.archCladdingMat) {
         if (options.trapezoidCladding) {

@@ -1,4 +1,4 @@
-import { Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { Flag, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { CARS_DATA, type CarSpec } from '../data/carsData';
 import type { QuizMode } from '../utils/quizLogic';
 import { BrandLogo } from './BrandLogo';
@@ -16,6 +16,7 @@ interface TitleOverlayProps {
   muted: boolean;
   onToggleMute: () => void;
   onStartGame: () => void;
+  onStartRace: () => void;
 }
 
 const MODES: { id: QuizMode; label: string }[] = [
@@ -44,6 +45,7 @@ export function TitleOverlay({
   muted,
   onToggleMute,
   onStartGame,
+  onStartRace,
 }: TitleOverlayProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 sm:p-6">
@@ -259,14 +261,24 @@ export function TitleOverlay({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={onStartGame}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-bold text-slate-950 hover:bg-amber-400 active:scale-[0.99] transition-all whitespace-nowrap shrink-0"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                게임 시작
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onStartRace}
+                  className="inline-flex h-11 flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-emerald-400/45 bg-[#112224] px-5 text-sm font-bold text-emerald-200 hover:border-emerald-300/70 hover:bg-[#163032] hover:text-white active:scale-[0.99] transition-all whitespace-nowrap shrink-0"
+                >
+                  <Flag className="h-4 w-4" />
+                  트랙 달리기
+                </button>
+                <button
+                  type="button"
+                  onClick={onStartGame}
+                  className="inline-flex h-11 flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-bold text-slate-950 hover:bg-amber-400 active:scale-[0.99] transition-all whitespace-nowrap shrink-0"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  게임 시작
+                </button>
+              </div>
             </div>
           </div>
         </div>
